@@ -20,6 +20,11 @@ private struct Editor: View {
     @State private var moving: Int?
     @State private var busy = false
     @State private var snap = true
+    private enum Library: String, Identifiable {
+        case board, strava
+        var id: String { rawValue }
+    }
+    @State private var library: Library?
     @State private var importing = false
     @State private var error: String?
     @State private var exportURL: URL?
@@ -83,6 +88,12 @@ private struct Editor: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .task { if let data = try? Data(contentsOf:draft), let saved = try? JSONDecoder().decode(Route.self,from:data) { apply(saved,remember:false); fit() } }
+            .sheet(item: $library) { source in
+                RouteLibrary(strava: source == .strava) { selected in
+                    apply(selected)
+                    fit()
+                }
+            }
             .fileImporter(isPresented:$importing,allowedContentTypes:[UTType(filenameExtension:"gpx") ?? .xml,.xml]) { result in
                 guard case .success(let url) = result else { return }
                 busy = true
@@ -103,9 +114,15 @@ private struct Editor: View {
                 Button("OK") { error = nil }
             } message: { Text(error ?? "") }
             .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Community board") { library = .board }.disabled(busy)
+                }
+                ToolbarItem {
                 Menu {
+                    Button("Import from Strava") { library = .strava }
                     Button("New route") { apply(Route()) }
                 } label: { Image(systemName:"ellipsis.circle") }.disabled(busy)
+                }
             }
         }
     }
