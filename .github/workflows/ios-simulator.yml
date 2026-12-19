@@ -1,0 +1,37 @@
+name: iPhone simulator build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios-simulator.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: ios
+          persist-credentials: false
+      - name: Build RunningRoutes for the ARM iPhone simulator
+        run: |
+          xcodebuild -project ios/RunningRoutes.xcodeproj -target RunningRoutes \
+            -configuration Debug -sdk iphonesimulator ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/products" build
+      - name: Verify and package app
+        run: |
+          app="$RUNNER_TEMP/products/RunningRoutes.app"
+          test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist")" = iPhoneSimulator
+          lipo -verify_arch arm64 "$app/RunningRoutes"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/RunningRoutes-simulator.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RunningRoutes-simulator
+          path: ${{ runner.temp }}/RunningRoutes-simulator.zip
+          if-no-files-found: error
